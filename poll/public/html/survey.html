@@ -76,13 +76,13 @@
     </div>
 </div>
 {% if can_view_private_results %}
-  {% if not studio_edit %}
+  {% if studio_edit %}
+    <p>{% trans "Student data and results CSV available for download in the LMS." %}</p>
+  {% elif can_export_results %}
     <div class="export-results-button-wrapper">
       <button class="export-results-button btn-brand">{% trans "Export results to CSV" %}</button>
       <button disabled class="download-results-button btn-brand">{% trans "Download CSV" %}</button>
       <p class="error-message poll-hidden"></p>
     </div>
-  {% else %}
-    <p>{% trans "Student data and results CSV available for download in the LMS." %}</p>
   {% endif %}
 {% endif %}

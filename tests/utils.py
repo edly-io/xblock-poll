@@ -21,4 +21,4 @@ class MockRuntime(TestRuntime):
     """
     def __init__(self, **kwargs):
         field_data = kwargs.get('field_data', KvsFieldData(DictKeyValueStore()))
-        super(MockRuntime, self).__init__(field_data=field_data)
+        super(MockRuntime, self).__init__(field_data=field_data, services=kwargs.get('services'))

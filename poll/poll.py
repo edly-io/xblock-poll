@@ -33,6 +33,7 @@ from web_fragments.fragment import Fragment
 from webob import Response
 from xblock.completable import XBlockCompletionMode
 from xblock.core import XBlock
+from xblock.exceptions import JsonHandlerError
 from xblock.fields import Boolean, Dict, Integer, List, Scope, String
 try:
     from xblock.utils.publish_event import PublishEventMixin
@@ -59,6 +60,9 @@ try:
     HAS_STATIC_REPLACE = True
 except ImportError:
     HAS_STATIC_REPLACE = False
+
+# Set by the edx-platform user service to True when the current user has course staff access.
+USER_IS_STAFF_ATTR = 'edx-platform.user_is_staff'
 
 
 class ResourceMixin(XBlockWithSettingsMixin, ThemableXBlockMixin):
@@ -114,6 +118,9 @@ class CSVExportMixin(object):
     """
     Allows Poll or Surveys XBlocks to support CSV downloads of all users'
     details per block.
+
+    The export handlers are restricted to course staff; blocks using this mixin
+    must declare ``@XBlock.wants('user')``.
     """
     active_export_task_id = String(
         # The UUID of the celery AsyncResult for the most recent export,
@@ -128,11 +135,32 @@ class CSVExportMixin(object):
         scope=Scope.user_state_summary,
     )
 
+    def user_is_course_staff(self):
+        """
+        Return True only if the runtime's user service reports the current user as course staff.
+
+        Returns False when the user service is not available, so the check fails closed.
+        """
+        user_service = self.runtime.service(self, 'user')
+        if user_service is None:
+            return False
+        return bool(user_service.get_current_user().opt_attrs.get(USER_IS_STAFF_ATTR))
+
+    def _require_course_staff(self):
+        """
+        Raise JsonHandlerError(403) unless the current user is course staff.
+        """
+        if not self.user_is_course_staff():
+            raise JsonHandlerError(403, 'Only course staff can export results.')
+
     @XBlock.json_handler
     def csv_export(self, data, suffix=''):
         """
         Asynchronously export given data as a CSV file.
+
+        Raises JsonHandlerError(403) for users who are not course staff, before any task is started.
         """
+        self._require_course_staff()
         # Launch task
         from .tasks import export_csv_data  # Import here since this is edX LMS specific
 
@@ -153,7 +181,10 @@ class CSVExportMixin(object):
         """
         Return current export's pending status, previous result,
         and the download URL.
+
+        Raises JsonHandlerError(403) for users who are not course staff.
         """
+        self._require_course_staff()
         return self._get_export_status()
 
     def _get_export_status(self):
@@ -442,7 +473,7 @@ class PollBase(XBlock, ResourceMixin, PublishEventMixin):
         return cls.json_handler(func)
 
 
-@XBlock.wants('settings')
+@XBlock.wants('settings', 'user')
 @XBlock.needs('i18n')
 class PollBlock(PollBase, CSVExportMixin):
     """
@@ -576,6 +607,7 @@ class PollBlock(PollBase, CSVExportMixin):
             'max_submissions': self.max_submissions,
             'submissions_count': self.submissions_count,
             'can_view_private_results': self.can_view_private_results(),
+            'can_export_results': self.user_is_course_staff(),
             # a11y: Transfer block ID to enable creating unique ids for questions and answers in the template
             'block_id': self._get_block_id(),
         })
@@ -878,7 +910,7 @@ class PollBlock(PollBase, CSVExportMixin):
         return xblock_body
 
 
-@XBlock.wants('settings')
+@XBlock.wants('settings', 'user')
 @XBlock.needs('i18n')
 class SurveyBlock(PollBase, CSVExportMixin):
     # pylint: disable=too-many-instance-attributes
@@ -955,6 +987,7 @@ class SurveyBlock(PollBase, CSVExportMixin):
             'submissions_count': self.submissions_count,
             'max_submissions': self.max_submissions,
             'can_view_private_results': self.can_view_private_results(),
+            'can_export_results': self.user_is_course_staff(),
             # a11y: Transfer block ID to enable creating unique ids for questions and answers in the template
             'block_id': self._get_block_id(),
             'usage_id': str(self.scope_ids.usage_id),
