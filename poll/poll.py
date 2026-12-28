@@ -25,8 +25,8 @@ import functools
 import json
 import time
 from collections import OrderedDict
+from importlib.resources import files
 
-import pkg_resources
 from django import utils
 from markdown import markdown
 from web_fragments.fragment import Fragment
@@ -77,8 +77,7 @@ class ResourceMixin(XBlockWithSettingsMixin, ThemableXBlockMixin):
     @staticmethod
     def resource_string(path):
         """Handy helper for getting resources from our kit."""
-        data = pkg_resources.resource_string(__name__, path)
-        return data.decode("utf8")
+        return files(__package__).joinpath(path).read_text(encoding="utf8")
 
     @property
     def i18n_service(self):
