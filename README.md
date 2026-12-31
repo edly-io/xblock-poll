@@ -245,6 +245,9 @@ names in the Django settings using the `XBLOCK_POLL_EXTRA_VIEW_GROUPS` setting, 
 XBLOCK_POLL_EXTRA_VIEW_GROUPS = ['poll_staff']
 ```
 
+Exporting results to CSV (the `csv_export` and `get_export_status` handlers) is limited to course staff.
+Members of `XBLOCK_POLL_EXTRA_VIEW_GROUPS` can view the results but cannot export them; other users get HTTP 403.
+
 ## Working with Translations
 
 For information about working with translations, see the [Internationalization Support](http://edx.readthedocs.io/projects/xblock-tutorial/en/latest/edx_platform/edx_lms.html#internationalization-support) section of the [Open edX XBlock Tutorial](https://xblock-tutorial.readthedocs.io/en/latest/).
